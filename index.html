@@ -29,19 +29,53 @@
               <span class="status-dot offline"></span>
               <span class="status-text">Local Storage เท่านั้น</span>
             </div>
-            <button class="btn btn-secondary btn-sm" id="btn-import-db">
+            <span class="mode-badge mode-local" id="mode-badge">🖥️ Local / Admin</span>
+            <button class="btn btn-success btn-sm" id="btn-toggle-cloud">
+              🟢 Google Sheets Cloud
+            </button>
+            <button class="btn btn-secondary btn-sm admin-only" id="btn-import-db">
               📥 โหลดไฟล์ JSON
             </button>
             <input type="file" id="db-file-input" accept=".json" style="display: none;" />
-            <button class="btn btn-secondary btn-sm" id="btn-export-db">
+            <button class="btn btn-secondary btn-sm admin-only" id="btn-export-db">
               💾 บันทึกไฟล์ JSON
             </button>
-            <button class="btn btn-primary btn-sm" id="btn-toggle-gist">
+            <button class="btn btn-primary btn-sm admin-only" id="btn-toggle-gist">
               ☁️ GitHub Gist Sync
             </button>
           </div>
         </div>
       </header>
+
+      <!-- Google Sheets Cloud DB Configuration Panel (v2) -->
+      <section class="card cloud-config-panel" id="cloud-config-panel" style="display: none; max-width: 1400px; margin: 1rem auto 0; width: 93%;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <h2>🟢 เชื่อมต่อฐานข้อมูลกลาง Google Sheets (Apps Script Web App)</h2>
+          <span class="badge badge-secondary" id="cloud-connection-badge">ยังไม่เชื่อมต่อ</span>
+        </div>
+        <div class="card-body">
+          <p style="font-size: 0.85rem; margin-bottom: 1rem; color: var(--text-muted);">
+            วางลิงก์ <strong>Web App URL</strong> ที่ได้จากการ Deploy ใน Google Apps Script เพื่อเชื่อมต่อฐานข้อมูลกลาง (หากต้องการดูสรุปอย่างเดียวไม่ต้องใส่รหัสผ่าน Admin; หากต้องการเพิ่ม/แก้ไขข้อมูลให้ใส่ <strong>Admin Passcode</strong> ที่ตั้งไว้ใน Script Properties)
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cloud-webapp-url">Google Apps Script Web App URL</label>
+              <input type="text" id="cloud-webapp-url" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <div class="form-group">
+              <label for="cloud-admin-passcode">Admin Passcode (เว้นว่างได้สำหรับโหมด Read-Only)</label>
+              <input type="password" id="cloud-admin-passcode" placeholder="รหัสผ่าน Admin (เก็บเฉพาะในเครื่องนี้)" />
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem;">
+            <button class="btn btn-success" id="btn-save-cloud-config">💾 บันทึกและทดสอบการเชื่อมต่อ</button>
+            <button class="btn btn-primary" id="btn-pull-cloud">🔄 โหลดข้อมูลล่าสุดจาก Google Sheets</button>
+            <button class="btn btn-secondary" id="btn-copy-share-link">🔗 คัดลอกลิงก์แชร์ (Read-Only สำหรับทีม)</button>
+            <button class="btn btn-danger" id="btn-clear-cloud-config" style="margin-left: auto;">✕ ตัดการเชื่อมต่อ</button>
+          </div>
+          <div id="cloud-status-message" style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted);"></div>
+        </div>
+      </section>
 
       <!-- Gist Configuration Panel -->
       <section class="card gist-config-panel" id="gist-config-panel" style="display: none; max-width: 1400px; margin: 1rem auto 0; width: 93%;">
@@ -72,6 +106,75 @@
       </section>
 
       <main class="app-content">
+        <!-- v2 Navigation Tabs -->
+        <nav class="v2-nav-tabs" id="v2-nav-tabs">
+          <button class="v2-tab-btn active admin-only" data-tab="tab-scanner" id="tab-btn-scanner">
+            📋 ตรวจสแกนบัตร (ระบบเดิม)
+          </button>
+          <button class="v2-tab-btn" data-tab="tab-cloud-summary" id="tab-btn-cloud-summary">
+            📈 สรุปวันลาสะสม & แจ้งเตือน (Google Sheets)
+          </button>
+        </nav>
+
+        <!-- TAB 2: Cloud Summary & Upcoming Leaves (Read-Only Safe / PDPA Compliant) -->
+        <div id="tab-cloud-summary" class="v2-tab-pane" style="display: none;">
+          <section class="card" style="margin-bottom: 1.5rem;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <h2>📈 สรุปวันลาสะสมรายปีงบประมาณ (1 ต.ค. – 30 ก.ย.)</h2>
+              <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <label for="cloud-fiscal-year" style="font-size: 0.85rem; color: var(--text-muted);">ปีงบประมาณ (ค.ศ.):</label>
+                <select id="cloud-fiscal-year" style="background-color: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.4rem 0.75rem; border-radius: 6px;">
+                  <option value="2026">2026 (พ.ศ. 2569)</option>
+                  <option value="2027" selected>2027 (พ.ศ. 2570)</option>
+                  <option value="2028">2028 (พ.ศ. 2571)</option>
+                </select>
+                <button class="btn btn-primary btn-sm" id="btn-refresh-cloud-summary">🔄 รีเฟรชข้อมูล</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <!-- Upcoming Leaves Alert -->
+              <div id="cloud-upcoming-alert" style="background-color: rgba(16, 185, 129, 0.1); border-left: 4px solid #10b981; padding: 12px 16px; border-radius: 6px; margin-bottom: 1.25rem; display: none;">
+                <div style="font-weight: 600; color: #34d399; margin-bottom: 6px; font-size: 0.9rem;">
+                  🔔 แจ้งเตือนกำลังพลล่วงหน้า (จากฐานข้อมูลกลาง):
+                </div>
+                <div id="cloud-upcoming-list" style="font-size: 0.85rem; color: #e2e8f0; line-height: 1.6;"></div>
+              </div>
+
+              <div class="overflow-x">
+                <table class="summary-table" id="cloud-summary-table">
+                  <thead>
+                    <tr>
+                      <th>รหัส</th>
+                      <th>ชื่อ-นามสกุล</th>
+                      <th>หน่วยงาน</th>
+                      <th>อายุงาน (ปี)</th>
+                      <th>สิทธิ์พักร้อน (เพดาน)</th>
+                      <th>ใช้พักร้อน</th>
+                      <th>พักร้อนคงเหลือ</th>
+                      <th>ลากิจ</th>
+                      <th>ลาป่วย</th>
+                      <th>สาย</th>
+                      <th>OT3</th>
+                      <th>OT8</th>
+                      <th>เอกสารแนบ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cloud-summary-tbody">
+                    <tr>
+                      <td colspan="13" class="text-center text-muted">กรุณาเชื่อมต่อ Google Sheets Cloud ด้านบนเพื่อแสดงสรุปวันลาสะสม</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem;">
+                * หมายเหตุ PDPA: หน้าสรุปรวมนี้แสดงเฉพาะจำนวนวันลาและสถานะการแนบเอกสาร ไม่แสดงไฟล์ใบรับรองแพทย์หรือเหตุผลด้านสุขภาพส่วนตัว
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 1: Original v1 Attendance Scanner (100% Preserved) -->
+        <div id="tab-scanner" class="v2-tab-pane">
         <!-- Module 5: Google Sheets Leave Sync -->
         <section class="card leave-sync-card" style="margin-bottom: 1.5rem; width: 100%;">
           <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding: 1rem 1.5rem;">
@@ -412,6 +515,7 @@
               </table>
             </div>
           </div>
+        </div>
         </div>
       </main>
 
