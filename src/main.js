@@ -27,6 +27,7 @@ import { analyzeEmployeeAttendance } from './modules/attendanceEngine.js';
 import { exportSummaryCsv, printA4Reports } from './modules/exportPrint.js';
 import { TimeStampApiClient } from './modules/apiClient.js';
 import { createPhase3Manager } from './modules/phase3Manager.js';
+import { createPhase4Manager } from './modules/phase4Manager.js';
 
 let db = loadDB();
 let currentEmployees = [];
@@ -37,6 +38,7 @@ let apiClient = new TimeStampApiClient(cloudConfig);
 let isReadOnlyMode = false;
 let isAdminVerified = false;
 let phase3Manager = null;
+let phase4Manager = null;
 
 const sortState = { column: null, direction: 'asc' };
 
@@ -295,8 +297,12 @@ async function loadCloudSummary() {
     const summary = res.data;
     setCloudBadge(true, isAdminVerified ? 'เชื่อมต่อแล้ว (Admin)' : 'เชื่อมต่อแล้ว (Read-Only)');
     setSyncStatus(true, `Google Sheets Cloud (ปีงบ ${fy + 543})`);
-    renderCloudUpcoming(summary.upcomingLeaves);
-    renderCloudSummaryTable(summary.employees || []);
+    if (phase4Manager) {
+      await phase4Manager.applySummaryData(summary);
+    } else {
+      renderCloudUpcoming(summary.upcomingLeaves);
+      renderCloudSummaryTable(summary.employees || []);
+    }
   } catch (err) {
     console.error(err);
     setCloudBadge(false, 'โหลดข้อมูลล้มเหลว');
@@ -1017,6 +1023,11 @@ function initApp() {
     getExcelEmployees: () => currentEmployees,
     onCloudDataChanged: () => loadCloudSummary(),
     getCurrentFiscalYear,
+  });
+
+  phase4Manager = createPhase4Manager({
+    getApiClient: () => apiClient,
+    isAdminAuthenticated: () => isAdminVerified,
   });
 
   // Tab switching

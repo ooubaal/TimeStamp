@@ -129,3 +129,55 @@ body.readonly-mode .admin-only {
   color: var(--text-muted);
   font-size: 0.85rem;
 }
+
+/* ===== Phase 4 Alert Grid & MS Teams Bar Styles ===== */
+.v2-alert-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+.v2-alert-card {
+  background-color: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 1rem;
+  border-left-width: 4px;
+}
+.v2-alert-card.alert-today {
+  border-left-color: #ef4444;
+}
+.v2-alert-card.alert-tomorrow {
+  border-left-color: #f59e0b;
+}
+.v2-alert-card.alert-week {
+  border-left-color: #3b82f6;
+}
+.v2-alert-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin-bottom: 0.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.v2-alert-body {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  line-height: 1.6;
+}
+.v2-teams-bar {
+  background-color: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+.v2-date-chip {
+  display: inline-block;
+  background-color: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #bfdbfe;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.78rem;
+  margin: 2px 4px 2px 0;
+}
