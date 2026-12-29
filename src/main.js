@@ -26,6 +26,7 @@ import {
 import { analyzeEmployeeAttendance } from './modules/attendanceEngine.js';
 import { exportSummaryCsv, printA4Reports } from './modules/exportPrint.js';
 import { TimeStampApiClient } from './modules/apiClient.js';
+import { createPhase3Manager } from './modules/phase3Manager.js';
 
 let db = loadDB();
 let currentEmployees = [];
@@ -35,6 +36,7 @@ let cloudConfig = loadCloudConfig();
 let apiClient = new TimeStampApiClient(cloudConfig);
 let isReadOnlyMode = false;
 let isAdminVerified = false;
+let phase3Manager = null;
 
 const sortState = { column: null, direction: 'asc' };
 
@@ -259,12 +261,17 @@ async function handleSaveAndConnectCloud() {
     }
 
     await loadCloudSummary();
+    if (phase3Manager) {
+      phase3Manager.updateAdminNotices();
+      if (isAdminVerified) await phase3Manager.loadAdminBootstrapData();
+    }
   } catch (err) {
     console.error(err);
     isAdminVerified = false;
     updateModeBadge();
     setCloudBadge(false, 'เชื่อมต่อไม่สำเร็จ');
     setCloudStatus(`❌ เชื่อมต่อไม่สำเร็จ: ${err.message}`, true);
+    phase3Manager?.updateAdminNotices();
   }
 }
 
@@ -1004,6 +1011,14 @@ function initApp() {
   initCloudFromQueryParams();
   updateModeBadge();
 
+  phase3Manager = createPhase3Manager({
+    getApiClient: () => apiClient,
+    isAdminAuthenticated: () => isAdminVerified,
+    getExcelEmployees: () => currentEmployees,
+    onCloudDataChanged: () => loadCloudSummary(),
+    getCurrentFiscalYear,
+  });
+
   // Tab switching
   document.querySelectorAll('.v2-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1011,6 +1026,8 @@ function initApp() {
       if (target) switchTab(target);
       if (target === 'tab-cloud-summary' && apiClient.isConfigured()) {
         loadCloudSummary();
+      } else if ((target === 'tab-employees' || target === 'tab-adjustments') && apiClient.isConfigured()) {
+        phase3Manager?.loadAdminBootstrapData();
       }
     });
   });
@@ -1021,7 +1038,10 @@ function initApp() {
     cloudConfigPanel.style.display = isHidden ? 'block' : 'none';
   });
   btnSaveCloudConfig?.addEventListener('click', handleSaveAndConnectCloud);
-  btnPullCloud?.addEventListener('click', loadCloudSummary);
+  btnPullCloud?.addEventListener('click', async () => {
+    await loadCloudSummary();
+    if (isAdminVerified) await phase3Manager?.loadAdminBootstrapData();
+  });
   btnRefreshCloudSummary?.addEventListener('click', loadCloudSummary);
   cloudFiscalYearSelect?.addEventListener('change', loadCloudSummary);
   btnCopyShareLink?.addEventListener('click', handleCopyShareLink);
@@ -1037,10 +1057,28 @@ function initApp() {
     setCloudBadge(false, 'ยังไม่เชื่อมต่อ');
     setSyncStatus(false, 'Local Storage เท่านั้น');
     setCloudStatus('ตัดการเชื่อมต่อ Google Sheets Cloud แล้ว');
+    phase3Manager?.updateAdminNotices();
   });
 
-  // Auto-load Cloud summary if configured
+  // Auto-load Cloud summary (and verify Admin if saved passcode exists)
   if (apiClient.isConfigured()) {
+    if (cloudConfig.adminPasscode && !isReadOnlyMode) {
+      apiClient
+        .verifyAdmin()
+        .then(() => {
+          isAdminVerified = true;
+          updateModeBadge();
+          setCloudBadge(true, 'เชื่อมต่อแล้ว (Admin)');
+          phase3Manager?.loadAdminBootstrapData();
+        })
+        .catch(() => {
+          isAdminVerified = false;
+          updateModeBadge();
+          phase3Manager?.updateAdminNotices();
+        });
+    } else {
+      phase3Manager?.updateAdminNotices();
+    }
     loadCloudSummary();
   }
 

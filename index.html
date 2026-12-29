@@ -114,6 +114,12 @@
           <button class="v2-tab-btn" data-tab="tab-cloud-summary" id="tab-btn-cloud-summary">
             📈 สรุปวันลาสะสม & แจ้งเตือน (Google Sheets)
           </button>
+          <button class="v2-tab-btn admin-only" data-tab="tab-employees" id="tab-btn-employees">
+            👥 จัดการพนักงาน & สิทธิ์พักร้อน
+          </button>
+          <button class="v2-tab-btn admin-only" data-tab="tab-adjustments" id="tab-btn-adjustments">
+            📝 บันทึกย้อนหลัง / ยอดยกมา / แนบใบลา
+          </button>
         </nav>
 
         <!-- TAB 2: Cloud Summary & Upcoming Leaves (Read-Only Safe / PDPA Compliant) -->
@@ -169,6 +175,219 @@
               <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem;">
                 * หมายเหตุ PDPA: หน้าสรุปรวมนี้แสดงเฉพาะจำนวนวันลาและสถานะการแนบเอกสาร ไม่แสดงไฟล์ใบรับรองแพทย์หรือเหตุผลด้านสุขภาพส่วนตัว
               </p>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: Employee Management & Vacation Entitlement (Admin Only) -->
+        <div id="tab-employees" class="v2-tab-pane admin-only" style="display: none;">
+          <section class="card" style="margin-bottom: 1.5rem;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <h2>👥 จัดการทะเบียนพนักงานและสิทธิ์ลาพักร้อน (เติม +10 วันทุก 1 ต.ค.)</h2>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button class="btn btn-secondary btn-sm" id="btn-sync-emp-from-excel">📥 ดึงรายชื่อจากไฟล์ Excel ที่โหลดไว้</button>
+                <button class="btn btn-primary btn-sm" id="btn-refresh-employees">🔄 โหลดจาก Google Sheets</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="emp-admin-notice" class="v2-notice-warning" style="display: none;">
+                🔒 กรุณากรอก <strong>Admin Passcode</strong> ในแผง <strong>🟢 Google Sheets Cloud</strong> ด้านบนเพื่อเพิ่ม/แก้ไขข้อมูลพนักงาน
+              </div>
+
+              <form id="employee-form" class="v2-form-grid">
+                <div class="form-group">
+                  <label for="emp-id">รหัสพนักงาน *</label>
+                  <input type="text" id="emp-id" required placeholder="เช่น 10045" />
+                </div>
+                <div class="form-group">
+                  <label for="emp-fullname">ชื่อ-นามสกุล *</label>
+                  <input type="text" id="emp-fullname" required placeholder="เช่น นายสมชาย ใจดี" />
+                </div>
+                <div class="form-group">
+                  <label for="emp-dept">ฝ่าย / หน่วยงาน</label>
+                  <input type="text" id="emp-dept" placeholder="เช่น ฝ่ายเทคนิค" />
+                </div>
+                <div class="form-group">
+                  <label for="emp-start-date">วันเริ่มงาน (ใช้คำนวณเพดาน 20/30 วัน)</label>
+                  <input type="date" id="emp-start-date" />
+                </div>
+                <div class="form-group">
+                  <label for="emp-opening-vac">ยอดลาพักร้อนยกมา (วัน)</label>
+                  <input type="number" id="emp-opening-vac" step="0.5" min="0" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="emp-opening-fy">ปีงบประมาณของยอดยกมา (ค.ศ.)</label>
+                  <select id="emp-opening-fy" class="v2-select">
+                    <option value="2026">2026 (พ.ศ. 2569)</option>
+                    <option value="2027" selected>2027 (พ.ศ. 2570)</option>
+                    <option value="2028">2028 (พ.ศ. 2571)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                  <div id="emp-vacation-preview" class="v2-preview-box">
+                    💡 กรอกวันเริ่มงานและยอดยกมา เพื่อดูการคำนวณสิทธิ์ลาพักร้อนอัตโนมัติ (อายุงาน &lt; 10 ปี สะสมได้ 20 วัน, ≥ 10 ปี สะสมได้ 30 วัน)
+                  </div>
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; gap: 0.75rem;">
+                  <button type="submit" class="btn btn-success" id="btn-save-employee">💾 บันทึกข้อมูลพนักงานลง Google Sheets</button>
+                  <button type="button" class="btn btn-secondary" id="btn-reset-employee-form">ล้างฟอร์ม</button>
+                </div>
+              </form>
+
+              <div class="overflow-x" style="margin-top: 1.5rem;">
+                <table class="summary-table">
+                  <thead>
+                    <tr>
+                      <th>รหัส</th>
+                      <th>ชื่อ-นามสกุล</th>
+                      <th>หน่วยงาน</th>
+                      <th>วันเริ่มงาน</th>
+                      <th>อายุงาน (ณ 1 ต.ค.)</th>
+                      <th>เพดานสะสม</th>
+                      <th>ยอดยกมา (วัน)</th>
+                      <th>สิทธิ์ใช้ได้ปีนี้</th>
+                      <th>จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employees-table-body">
+                    <tr>
+                      <td colspan="9" class="text-center text-muted">ยังไม่มีข้อมูลพนักงาน (กดปุ่มโหลดจาก Google Sheets หรือเพิ่มใหม่ด้านบน)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 4: Retrospective Entries, Opening Balances & Compressed Attachments (Admin Only) -->
+        <div id="tab-adjustments" class="v2-tab-pane admin-only" style="display: none;">
+          <section class="card" style="margin-bottom: 1.5rem;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <h2>📝 บันทึกย้อนหลัง / ยอดยกมา / แนบใบรับรองแพทย์ (บีบอัดอัตโนมัติ)</h2>
+              <button class="btn btn-primary btn-sm" id="btn-refresh-adjustments">🔄 โหลดรายการล่าสุด</button>
+            </div>
+            <div class="card-body">
+              <div id="adj-admin-notice" class="v2-notice-warning" style="display: none;">
+                🔒 กรุณากรอก <strong>Admin Passcode</strong> ในแผง <strong>🟢 Google Sheets Cloud</strong> ด้านบนเพื่อบันทึกหรือลบรายการ
+              </div>
+
+              <form id="adjustment-form" class="v2-form-grid">
+                <div class="form-group">
+                  <label for="adj-mode">รูปแบบรายการ</label>
+                  <select id="adj-mode" class="v2-select">
+                    <option value="daily" selected>📅 บันทึกรายวัน / ย้อนหลัง</option>
+                    <option value="opening_balance">📦 ยอดยกมาสะสมต้นงวด</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adj-fiscal-year">ปีงบประมาณ (ค.ศ.)</label>
+                  <select id="adj-fiscal-year" class="v2-select">
+                    <option value="2026">2026 (พ.ศ. 2569)</option>
+                    <option value="2027" selected>2027 (พ.ศ. 2570)</option>
+                    <option value="2028">2028 (พ.ศ. 2571)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adj-employee-select">เลือกพนักงาน (จากทะเบียน)</label>
+                  <select id="adj-employee-select" class="v2-select">
+                    <option value="">-- เลือกพนักงาน หรือกรอกรหัสเองด้านข้าง --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="adj-emp-id">รหัสพนักงาน *</label>
+                  <input type="text" id="adj-emp-id" required placeholder="รหัสพนักงาน" />
+                </div>
+                <div class="form-group">
+                  <label for="adj-emp-name">ชื่อ-นามสกุล *</label>
+                  <input type="text" id="adj-emp-name" required placeholder="ชื่อเจ้าหน้าที่" />
+                </div>
+                <div class="form-group">
+                  <label for="adj-category">ประเภท *</label>
+                  <select id="adj-category" class="v2-select">
+                    <option value="vacation">🏖️ ลาพักร้อน</option>
+                    <option value="personal">📋 ลากิจ</option>
+                    <option value="sick">🏥 ลาป่วย</option>
+                    <option value="late">⏰ สาย</option>
+                    <option value="ot3">🌙 OT3 (วันธรรมดา)</option>
+                    <option value="ot8">☀️ OT8 (วันหยุด)</option>
+                    <option value="hour_leave">⏱️ ลาชั่วโมง</option>
+                    <option value="fieldwork">🚗 ปฏิบัติงานนอกสถานที่</option>
+                    <option value="forgot_scan">🪪 ลืมประทับตรา</option>
+                  </select>
+                </div>
+                <div class="form-group adj-date-field">
+                  <label for="adj-date">วันที่เริ่ม</label>
+                  <input type="date" id="adj-date" />
+                </div>
+                <div class="form-group adj-date-field">
+                  <label for="adj-end-date">วันที่สิ้นสุด (ถ้าหลายวัน)</label>
+                  <input type="date" id="adj-end-date" />
+                </div>
+                <div class="form-group">
+                  <label for="adj-amount">จำนวน *</label>
+                  <input type="number" id="adj-amount" step="0.5" min="0" value="1" required />
+                </div>
+                <div class="form-group">
+                  <label for="adj-unit">หน่วย</label>
+                  <select id="adj-unit" class="v2-select">
+                    <option value="days" selected>วัน</option>
+                    <option value="times">ครั้ง</option>
+                    <option value="minutes">นาที</option>
+                  </select>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                  <label for="adj-note">หมายเหตุ (เก็บเฉพาะใน Google Sheets — ไม่แสดงบนหน้าแชร์รวม)</label>
+                  <input type="text" id="adj-note" placeholder="เช่น ยื่นใบลาย้อนหลัง / ปรับปรุงยอด OT ที่อนุมัติจริง" />
+                </div>
+
+                <!-- Attachment Compression Box -->
+                <div class="form-group" style="grid-column: 1 / -1;">
+                  <div class="v2-attach-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                      <label for="adj-file-input" style="margin: 0; font-weight: 600; color: #f8fafc;">
+                        📎 แนบใบรับรองแพทย์ / ใบลา (รูป JPG, PNG หรือ PDF — บีบอัดอัตโนมัติก่อนเก็บใน Google Drive แบบ Private)
+                      </label>
+                      <label style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; cursor: pointer; margin: 0;">
+                        <input type="checkbox" id="adj-skip-pdf-compress" style="width: auto;" /> ไม่บีบอัด PDF นี้ (รักษาต้นฉบับ/ลายเซ็นดิจิทัล)
+                      </label>
+                    </div>
+                    <input type="file" id="adj-file-input" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" />
+                    <div id="adj-compress-status" style="margin-top: 0.5rem; font-size: 0.82rem; color: var(--text-muted);"></div>
+                    <div id="adj-preview-wrap" style="margin-top: 0.5rem; display: none; align-items: center; gap: 1rem;">
+                      <img id="adj-preview-img" alt="ตัวอย่างเอกสาร" style="max-height: 90px; border-radius: 6px; border: 1px solid var(--border-color);" />
+                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-adj-file">✕ ลบไฟล์แนบ</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="grid-column: 1 / -1; display: flex; gap: 0.75rem; align-items: center;">
+                  <button type="submit" class="btn btn-success" id="btn-save-adjustment">💾 บันทึกรายการลง Google Sheets</button>
+                  <span id="adj-submit-status" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+                </div>
+              </form>
+
+              <div class="overflow-x" style="margin-top: 1.5rem;">
+                <table class="summary-table">
+                  <thead>
+                    <tr>
+                      <th>รูปแบบ</th>
+                      <th>วันที่ / ปีงบ</th>
+                      <th>พนักงาน</th>
+                      <th>ประเภท</th>
+                      <th>จำนวน</th>
+                      <th>เอกสารแนบ</th>
+                      <th>หมายเหตุ</th>
+                      <th>ลบ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adjustments-table-body">
+                    <tr>
+                      <td colspan="8" class="text-center text-muted">ยังไม่มีรายการบันทึกย้อนหลังใน Google Sheets</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
         </div>

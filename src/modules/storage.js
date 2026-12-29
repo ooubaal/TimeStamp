@@ -184,16 +184,23 @@ export async function pushToGist(cfg, db) {
 
 /* ---------- New v2 Google Apps Script Cloud Config ---------- */
 
+export const DEFAULT_CLOUD_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycbzmJj-4pCuJy4lvPWCeyPS91raHyncEkWYs1qOaqZosCOYFCF3r-W7gyEOGS93TtH4a/exec';
+
 export function loadCloudConfig() {
   const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return {
+        webAppUrl: parsed.webAppUrl || DEFAULT_CLOUD_WEBAPP_URL,
+        adminPasscode: parsed.adminPasscode || '',
+      };
     } catch (err) {
       console.error('Failed to parse Cloud config', err);
     }
   }
-  return { webAppUrl: '', adminPasscode: '' };
+  return { webAppUrl: DEFAULT_CLOUD_WEBAPP_URL, adminPasscode: '' };
 }
 
 export function saveCloudConfig(cfg) {

@@ -76,3 +76,56 @@ body.readonly-mode .admin-only {
 .db-sync-bar {
   flex-wrap: wrap;
 }
+
+/* ===== Phase 3 Form Grid, Select, Preview & Attachment Compression Styles ===== */
+.v2-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.v2-form-grid .form-group {
+  margin-bottom: 0;
+}
+.v2-select {
+  width: 100%;
+  background-color: #0f172a;
+  border: 1px solid var(--border-color);
+  color: #fff;
+  padding: 0.6rem;
+  border-radius: 6px;
+  font-family: var(--font-family);
+  font-size: 0.9rem;
+}
+.v2-select:focus {
+  border-color: var(--primary-color);
+  outline: none;
+}
+.v2-preview-box {
+  background-color: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  color: #bfdbfe;
+  line-height: 1.5;
+}
+.v2-notice-warning {
+  background-color: rgba(245, 158, 11, 0.12);
+  border-left: 4px solid #f59e0b;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  color: #fde68a;
+}
+.v2-attach-box {
+  background-color: rgba(15, 23, 42, 0.6);
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  padding: 1rem;
+}
+.v2-attach-box input[type="file"] {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
